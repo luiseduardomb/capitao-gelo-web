@@ -8,6 +8,8 @@ import {
   User,
   Calendar,
   AlertCircle,
+  CheckCircle,
+  Ban,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
@@ -19,6 +21,7 @@ interface VendaDashboardResponse {
   total: number;
   formaPagamento: string;
   criadoEm: string;
+  status: string;
 }
 
 interface DashboardResponse {
@@ -84,6 +87,69 @@ export default function Dashboard() {
     setDetailError(null);
   };
 
+  const handleMarcarComoPaga = async (id: number) => {
+    try {
+      const response = await api.patch<VendaResponse>(
+        `/vendas/${id}/pagar`
+      );
+
+      setSelectedVenda(response.data);
+
+      // Atualiza a listagem do dashboard
+      setDashboard((prev) => {
+        if (!prev) return prev;
+
+        return {
+          ...prev,
+          vendasRecentes: prev.vendasRecentes.map((venda) =>
+            venda.id === response.data.id
+              ? {
+                ...venda,
+                status: response.data.status,
+              }
+              : venda
+          ),
+        };
+      });
+    } catch (err: any) {
+      alert(
+        err.response?.data?.mensagem ??
+        'Não foi possível marcar a venda como paga.'
+      );
+    }
+  };
+
+  const handleCancelarVenda = async (id: number) => {
+    try {
+      const response = await api.patch<VendaResponse>(
+        `/vendas/${id}/cancelar`
+      );
+
+      setSelectedVenda(response.data);
+
+      // Atualiza a listagem do dashboard
+      setDashboard((prev) => {
+        if (!prev) return prev;
+
+        return {
+          ...prev,
+          vendasRecentes: prev.vendasRecentes.map((venda) =>
+            venda.id === response.data.id
+              ? {
+                ...venda,
+                status: response.data.status,
+              }
+              : venda
+          ),
+        };
+      });
+    } catch (err: any) {
+      alert(
+        err.response?.data?.mensagem ??
+        'Não foi possível cancelar a venda.'
+      );
+    }
+  };
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
@@ -288,6 +354,10 @@ export default function Dashboard() {
                           Forma de Pagamento
                         </th>
 
+                        <th className="px-6 py-4">
+                          Status
+                        </th>
+
                         <th className="px-6 py-4 text-right">
                           Valor
                         </th>
@@ -318,7 +388,20 @@ export default function Dashboard() {
 
                           <td className="px-6 py-4 text-gray-500">
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-ice-50 text-ice-800 border border-ice-100">
-                              {formatFormaPagamento(venda.formaPagamento)}
+                              {venda.formaPagamento.replace('_', ' ')}
+                            </span>
+                          </td>
+
+                          <td className="px-6 py-4">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${venda.status === 'PENDENTE'
+                                ? 'bg-yellow-50 text-yellow-700 border-yellow-100'
+                                : venda.status === 'PAGA'
+                                  ? 'bg-green-50 text-green-700 border-green-100'
+                                  : 'bg-red-50 text-red-700 border-red-100'
+                                }`}
+                            >
+                              {venda.status}
                             </span>
                           </td>
 
@@ -327,14 +410,41 @@ export default function Dashboard() {
                           </td>
 
                           <td className="px-6 py-4 text-right">
-                            <button
-                              onClick={() => handleViewDetails(venda.id)}
-                              disabled={isLoadingDetail}
-                              className="p-1.5 rounded-lg text-gray-400 hover:text-ice-700 hover:bg-ice-50 transition-colors disabled:opacity-50"
-                              title="Visualizar detalhes"
-                            >
-                              <Eye size={16} />
-                            </button>
+                            <div className="flex items-center justify-end gap-1">
+
+                              {/* Visualizar */}
+                              <button
+                                onClick={() => handleViewDetails(venda.id)}
+                                disabled={isLoadingDetail}
+                                className="p-1.5 rounded-lg text-gray-400 hover:text-ice-700 hover:bg-ice-50 transition-colors disabled:opacity-50"
+                                title="Visualizar detalhes"
+                              >
+                                <Eye size={16} />
+                              </button>
+
+                              {/* Marcar como paga */}
+                              {venda.status === 'PENDENTE' && (
+                                <button
+                                  onClick={() => handleMarcarComoPaga(venda.id)}
+                                  className="p-1.5 rounded-lg text-green-500 hover:text-green-700 hover:bg-green-50 transition-colors"
+                                  title="Marcar como paga"
+                                >
+                                  <CheckCircle size={16} />
+                                </button>
+                              )}
+
+                              {/* Cancelar */}
+                              {venda.status !== 'CANCELADA' && (
+                                <button
+                                  onClick={() => handleCancelarVenda(venda.id)}
+                                  className="p-1.5 rounded-lg text-red-400 hover:text-red-700 hover:bg-red-50 transition-colors"
+                                  title="Cancelar venda"
+                                >
+                                  <Ban size={16} />
+                                </button>
+                              )}
+
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -375,15 +485,37 @@ export default function Dashboard() {
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-end pt-2 border-t border-gray-50">
+                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-50">
+
                         <button
                           onClick={() => handleViewDetails(venda.id)}
                           disabled={isLoadingDetail}
-                          className="flex items-center gap-1 text-xs font-semibold text-ice-700 hover:text-ice-800 disabled:opacity-50"
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-ice-700 hover:bg-ice-50 transition-colors"
+                          title="Visualizar detalhes"
                         >
-                          <Eye size={14} />
-                          Ver Detalhes
+                          <Eye size={16} />
                         </button>
+
+                        {venda.status === 'PENDENTE' && (
+                          <button
+                            onClick={() => handleMarcarComoPaga(venda.id)}
+                            className="p-1.5 rounded-lg text-green-500 hover:text-green-700 hover:bg-green-50 transition-colors"
+                            title="Marcar como paga"
+                          >
+                            <CheckCircle size={16} />
+                          </button>
+                        )}
+
+                        {venda.status !== 'CANCELADA' && (
+                          <button
+                            onClick={() => handleCancelarVenda(venda.id)}
+                            className="p-1.5 rounded-lg text-red-400 hover:text-red-700 hover:bg-red-50 transition-colors"
+                            title="Cancelar venda"
+                          >
+                            <Ban size={16} />
+                          </button>
+                        )}
+
                       </div>
                     </div>
                   ))}
@@ -468,6 +600,28 @@ export default function Dashboard() {
                   </p>
                 </div>
 
+                {/* Status */}
+                <div>
+
+                  <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
+                    Status
+                  </p>
+
+                  <p className="mt-0.5">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${selectedVenda.status === 'PENDENTE'
+                        ? 'bg-yellow-50 text-yellow-700 border-yellow-100'
+                        : selectedVenda.status === 'PAGA'
+                          ? 'bg-green-50 text-green-700 border-green-100'
+                          : 'bg-red-50 text-red-700 border-red-100'
+                        }`}
+                    >
+                      {selectedVenda.status}
+                    </span>
+                  </p>
+
+                </div>
+
                 <div>
                   <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
                     Total Geral
@@ -534,7 +688,34 @@ export default function Dashboard() {
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-end px-6 py-4 border-t border-gray-100 shrink-0">
+            <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-gray-100 shrink-0">
+
+              <div className="flex items-center gap-2">
+
+                {/* Cancelar */}
+                {selectedVenda.status !== 'CANCELADA' && (
+                  <button
+                    type="button"
+                    onClick={() => handleCancelarVenda(selectedVenda.id)}
+                    className="px-4 py-2.5 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold transition-colors"
+                  >
+                    Cancelar Venda
+                  </button>
+                )}
+
+                {/* Marcar como paga */}
+                {selectedVenda.status === 'PENDENTE' && (
+                  <button
+                    type="button"
+                    onClick={() => handleMarcarComoPaga(selectedVenda.id)}
+                    className="px-4 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-semibold transition-colors"
+                  >
+                    Marcar como Paga
+                  </button>
+                )}
+
+              </div>
+
               <button
                 type="button"
                 onClick={handleCloseDetails}
@@ -542,6 +723,7 @@ export default function Dashboard() {
               >
                 Fechar
               </button>
+
             </div>
           </div>
         </div>

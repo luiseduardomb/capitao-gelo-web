@@ -10,6 +10,8 @@ import {
   User,
   ChevronLeft,
   ChevronRight,
+  Check,
+  Ban,
 } from 'lucide-react';
 import api from '../services/api';
 import type {
@@ -401,6 +403,74 @@ export default function Vendas() {
     setSearchParams({});
   };
 
+  const handleMarcarComoPaga = async (id: number) => {
+    try {
+      const response = await api.patch<VendaResponse>(
+        `/vendas/${id}/pagar`
+      );
+
+      setVendasPage((prev) => {
+        if (!prev) return prev;
+
+        return {
+          ...prev,
+          content: prev.content.map((venda) =>
+            venda.id === response.data.id
+              ? response.data
+              : venda
+          ),
+        };
+      });
+
+      // Se a venda estiver aberta no modal, atualiza também
+      if (selectedVenda?.id === response.data.id) {
+        setSelectedVenda(response.data);
+      }
+    } catch (err: any) {
+      alert(
+        err.response?.data?.mensagem ??
+        'Não foi possível marcar a venda como paga.'
+      );
+    }
+  };
+
+  const handleCancelarVenda = async (id: number) => {
+    const confirmar = window.confirm(
+      'Tem certeza que deseja cancelar esta venda?'
+    );
+
+    if (!confirmar) return;
+
+    try {
+      const response = await api.patch<VendaResponse>(
+        `/vendas/${id}/cancelar`
+      );
+
+      setVendasPage((prev) => {
+        if (!prev) return prev;
+
+        return {
+          ...prev,
+          content: prev.content.map((venda) =>
+            venda.id === response.data.id
+              ? response.data
+              : venda
+          ),
+        };
+      });
+
+      // Se a venda estiver aberta no modal, atualiza também
+      if (selectedVenda?.id === response.data.id) {
+        setSelectedVenda(response.data);
+      }
+    } catch (err: any) {
+      alert(
+        err.response?.data?.mensagem ??
+        'Não foi possível cancelar a venda.'
+      );
+    }
+  };
+
   // ============================================================
   // FORMATAÇÃO
   // ============================================================
@@ -532,6 +602,10 @@ export default function Vendas() {
 
             <option value="PIX">
               PIX
+            </option>
+
+            <option value="A_PRAZO">
+              A Prazo
             </option>
           </select>
         </div>
@@ -669,6 +743,10 @@ export default function Vendas() {
                       Forma de Pagamento
                     </th>
 
+                    <th className="px-6 py-4">
+                      Status
+                    </th>
+
                     <th className="px-6 py-4 font-semibold text-right">
                       Valor Total
                     </th>
@@ -713,21 +791,67 @@ export default function Vendas() {
 
                       </td>
 
+                      <td className="px-6 py-4">
+
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${venda.status === 'PENDENTE'
+                            ? 'bg-yellow-50 text-yellow-700 border-yellow-100'
+                            : venda.status === 'PAGA'
+                              ? 'bg-green-50 text-green-700 border-green-100'
+                              : 'bg-red-50 text-red-700 border-red-100'
+                            }`}
+                        >
+                          {venda.status}
+                        </span>
+
+                      </td>
+
                       <td className="px-6 py-4 text-right font-semibold text-gray-900">
                         {formatCurrency(venda.total)}
                       </td>
 
                       <td className="px-6 py-4 text-right">
 
-                        <button
-                          onClick={() =>
-                            handleViewDetails(venda.id)
-                          }
-                          className="p-1.5 rounded-lg text-gray-400 hover:text-ice-700 hover:bg-ice-50 transition-colors"
-                          title="Visualizar Detalhes"
-                        >
-                          <Eye size={16} />
-                        </button>
+                        <div className="flex items-center justify-end gap-1">
+
+                          {/* Visualizar */}
+                          <button
+                            onClick={() =>
+                              handleViewDetails(venda.id)
+                            }
+                            className="p-1.5 rounded-lg text-gray-400 hover:text-ice-700 hover:bg-ice-50 transition-colors"
+                            title="Visualizar Detalhes"
+                          >
+                            <Eye size={16} />
+                          </button>
+
+                          {/* Marcar como paga */}
+                          {venda.status === 'PENDENTE' && (
+                            <button
+                              onClick={() =>
+                                handleMarcarComoPaga(venda.id)
+                              }
+                              className="p-1.5 rounded-lg text-green-500 hover:text-green-700 hover:bg-green-50 transition-colors"
+                              title="Marcar como paga"
+                            >
+                              <Check size={16} />
+                            </button>
+                          )}
+
+                          {/* Cancelar */}
+                          {venda.status !== 'CANCELADA' && (
+                            <button
+                              onClick={() =>
+                                handleCancelarVenda(venda.id)
+                              }
+                              className="p-1.5 rounded-lg text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                              title="Cancelar venda"
+                            >
+                              <Ban size={16} />
+                            </button>
+                          )}
+
+                        </div>
 
                       </td>
 
@@ -769,12 +893,27 @@ export default function Vendas() {
 
                     </div>
 
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-ice-50 text-ice-800 border border-ice-100">
-                      {venda.formaPagamento.replace(
-                        '_',
-                        ' '
-                      )}
-                    </span>
+                    <div className="flex flex-col items-end gap-1">
+
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-ice-50 text-ice-800 border border-ice-100">
+                        {venda.formaPagamento.replace(
+                          '_',
+                          ' '
+                        )}
+                      </span>
+
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${venda.status === 'PENDENTE'
+                          ? 'bg-yellow-50 text-yellow-700 border-yellow-100'
+                          : venda.status === 'PAGA'
+                            ? 'bg-green-50 text-green-700 border-green-100'
+                            : 'bg-red-50 text-red-700 border-red-100'
+                          }`}
+                      >
+                        {venda.status}
+                      </span>
+
+                    </div>
 
                   </div>
 
@@ -790,8 +929,9 @@ export default function Vendas() {
 
                   </div>
 
-                  <div className="flex items-center justify-end pt-2 border-t border-gray-50">
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-50">
 
+                    {/* Detalhes */}
                     <button
                       onClick={() =>
                         handleViewDetails(venda.id)
@@ -799,8 +939,34 @@ export default function Vendas() {
                       className="flex items-center gap-1 text-xs font-semibold text-ice-700 hover:text-ice-800"
                     >
                       <Eye size={14} />
-                      Ver Detalhes
+                      Detalhes
                     </button>
+
+                    {/* Pagar */}
+                    {venda.status === 'PENDENTE' && (
+                      <button
+                        onClick={() =>
+                          handleMarcarComoPaga(venda.id)
+                        }
+                        className="p-1.5 rounded-lg text-green-500 hover:text-green-700 hover:bg-green-50 transition-colors"
+                        title="Marcar como paga"
+                      >
+                        <Check size={16} />
+                      </button>
+                    )}
+
+                    {/* Cancelar */}
+                    {venda.status !== 'CANCELADA' && (
+                      <button
+                        onClick={() =>
+                          handleCancelarVenda(venda.id)
+                        }
+                        className="p-1.5 rounded-lg text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                        title="Cancelar venda"
+                      >
+                        <Ban size={16} />
+                      </button>
+                    )}
 
                   </div>
 
@@ -997,28 +1163,22 @@ export default function Vendas() {
                   <select
                     value={formFormaPagamento}
                     onChange={(e) => {
-                      setFormFormaPagamento(
-                        e.target.value
-                      );
+                      setFormFormaPagamento(e.target.value);
 
-                      if (
-                        formErrors.formaPagamento
-                      ) {
+                      if (formErrors.formaPagamento) {
                         setFormErrors((prev) => ({
                           ...prev,
-                          formaPagamento:
-                            undefined,
+                          formaPagamento: undefined,
                         }));
                       }
                     }}
                     className={`w-full px-3.5 py-2 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-ice-500/30 bg-white
-                      ${formErrors.formaPagamento
+    ${formErrors.formaPagamento
                         ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
                         : 'border-gray-200 focus:border-ice-500'
                       }`}
                     disabled={isSubmitting}
                   >
-
                     <option value="">
                       Selecione a forma
                     </option>
@@ -1039,6 +1199,9 @@ export default function Vendas() {
                       PIX
                     </option>
 
+                    <option value="A_PRAZO">
+                      A Prazo
+                    </option>
                   </select>
 
                   {formErrors.formaPagamento && (
@@ -1427,6 +1590,27 @@ export default function Vendas() {
                 <div>
 
                   <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
+                    Status
+                  </p>
+
+                  <p className="mt-0.5">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${selectedVenda.status === 'PENDENTE'
+                        ? 'bg-yellow-50 text-yellow-700 border-yellow-100'
+                        : selectedVenda.status === 'PAGA'
+                          ? 'bg-green-50 text-green-700 border-green-100'
+                          : 'bg-red-50 text-red-700 border-red-100'
+                        }`}
+                    >
+                      {selectedVenda.status}
+                    </span>
+                  </p>
+
+                </div>
+
+                <div>
+
+                  <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
                     Total Geral
                   </p>
 
@@ -1520,7 +1704,33 @@ export default function Vendas() {
 
             {/* Footer */}
 
-            <div className="flex items-center justify-end px-6 py-4 border-t border-gray-100 shrink-0">
+            <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-gray-100 shrink-0">
+
+              <div className="flex items-center gap-2">
+
+                {/* Cancelar */}
+                {selectedVenda.status !== 'CANCELADA' && (
+                  <button
+                    type="button"
+                    onClick={() => handleCancelarVenda(selectedVenda.id)}
+                    className="px-4 py-2.5 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold transition-colors"
+                  >
+                    Cancelar Venda
+                  </button>
+                )}
+
+                {/* Marcar como paga */}
+                {selectedVenda.status === 'PENDENTE' && (
+                  <button
+                    type="button"
+                    onClick={() => handleMarcarComoPaga(selectedVenda.id)}
+                    className="px-4 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-semibold transition-colors"
+                  >
+                    Marcar como Paga
+                  </button>
+                )}
+
+              </div>
 
               <button
                 type="button"

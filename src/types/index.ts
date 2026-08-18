@@ -97,6 +97,7 @@ export interface VendaResponse {
   cliente: ClienteVendaResponse | null;
   total: number;
   formaPagamento: string;
+  status: string;
   criadoEm: string;
   itens: ItemVendaResponse[];
 }
@@ -104,10 +105,11 @@ export interface VendaResponse {
 export interface ItemVendaRequest {
   produtoId: number;
   quantidade: number;
+  precoUnitario?: number;
 }
 
 export interface CriarVendaRequest {
-  clienteId: number;
+  clienteId: number | null;
   formaPagamento: string;
   itens: ItemVendaRequest[];
 }
@@ -139,3 +141,10 @@ export interface ErroResponse {
   mensagem: string;
   erros?: ErroValidacao[];
 }
+
+export type FormaPagamento =
+  | 'DINHEIRO'
+  | 'CARTAO_DEBITO'
+  | 'CARTAO_CREDITO'
+  | 'PIX'
+  | 'A_PRAZO';
